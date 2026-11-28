@@ -7,25 +7,36 @@
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
   <script src="firebase-config.js"></script>
   <style>
-    body { font-family: 'Pretendard', sans-serif; background: #f4f6f9; margin: 0; padding: 20px; }
-    .header { display: flex; justify-content: space-between; align-items: center; background: #2c3e50; color: white; padding: 15px 25px; border-radius: 10px; }
+    body { font-family: 'Pretendard', -apple-system, sans-serif; background: #f4f6f9; margin: 0; padding: 20px; color: #2c3e50; }
+    .header { display: flex; justify-content: space-between; align-items: center; background: #2c3e50; color: white; padding: 15px 25px; border-radius: 10px; flex-wrap: wrap; gap: 10px; }
+    .header h2 { margin: 0; font-size: 18px; }
+    .btn-group { display: flex; gap: 10px; }
+    .btn-excel { background: #27ae60; color: white; border: none; padding: 9px 15px; border-radius: 6px; font-weight: bold; cursor: pointer; }
+    .btn-excel:hover { background: #219150; }
+    .btn-reset { background: #e74c3c; color: white; border: none; padding: 9px 15px; border-radius: 6px; font-weight: bold; cursor: pointer; }
+    .btn-reset:hover { background: #c0392b; }
+
     .summary-cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 15px; margin: 20px 0; }
     .card { background: white; padding: 15px; border-radius: 10px; box-shadow: 0 2px 5px rgba(0,0,0,0.05); text-align: center; }
-    .card h3 { margin: 0; font-size: 14px; color: #7f8c8d; }
-    .card p { margin: 10px 0 0; font-size: 24px; font-weight: bold; color: #2c3e50; }
-    table { width: 100%; border-collapse: collapse; background: white; border-radius: 10px; overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,0.05); }
-    th, td { padding: 12px 15px; text-align: center; border-bottom: 1px solid #ecf0f1; }
-    th { background: #34495e; color: white; font-weight: 600; }
+    .card h3 { margin: 0; font-size: 13.5px; color: #7f8c8d; }
+    .card p { margin: 10px 0 0; font-size: 22px; font-weight: bold; color: #2c3e50; }
+
+    table { width: 100%; border-collapse: collapse; background: white; border-radius: 10px; overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,0.05); font-size: 13.5px; }
+    th, td { padding: 12px 10px; text-align: center; border-bottom: 1px solid #ecf0f1; vertical-align: middle; }
+    th { background: #34495e; color: white; font-weight: 600; white-space: nowrap; }
     tr:nth-child(even) { background: #f9fbfd; }
-    .badge { padding: 4px 8px; border-radius: 4px; font-size: 12px; font-weight: bold; color: white; }
+    td.reflection-cell { text-align: left; max-width: 340px; line-height: 1.5; font-size: 13px; color: #34495e; word-break: keep-all; }
+    .badge { padding: 4px 8px; border-radius: 4px; font-size: 12px; font-weight: bold; color: white; white-space: nowrap; }
     .S { background: #27ae60; } .A { background: #2980b9; } .B { background: #f39c12; } .C { background: #c0392b; }
-    .btn-reset { background: #e74c3c; color: white; border: none; padding: 8px 15px; border-radius: 6px; cursor: pointer; }
   </style>
 </head>
 <body>
   <div class="header">
-    <h2>📊 《우리 동네 청소년 아지트》 실시간 수업 모니터링 (정원 38명)</h2>
-    <button class="btn-reset" onclick="resetData()">전체 데이터 초기화</button>
+    <h2>📊 조선대 사회복지학 청소년복지론Class — 실시간 모니터링</h2>
+    <div class="btn-group">
+      <button class="btn-excel" onclick="downloadCSV()">📥 성적 및 성찰답변 엑셀(CSV) 저장</button>
+      <button class="btn-reset" onclick="resetData()">전체 데이터 초기화</button>
+    </div>
   </div>
 
   <div class="summary-cards">
@@ -39,20 +50,24 @@
     <thead>
       <tr>
         <th>순위</th>
-        <th>학번 / 이름</th>
+        <th>학번</th>
         <th>진행 상태</th>
-        <th>신뢰도</th>
-        <th>윤리지수</th>
-        <th>안정도</th>
-        <th>관찰·균형 보너스</th>
+        <th>소요시간</th>
+        <th>신뢰</th>
+        <th>윤리</th>
+        <th>안정</th>
+        <th>보너스</th>
         <th>최종 총점</th>
         <th>등급</th>
+        <th style="width: 32%;">윤리적 성찰 답변</th>
       </tr>
     </thead>
     <tbody id="ranking-body"></tbody>
   </table>
 
   <script>
+    let currentList = [];
+
     function calcBalanceBonus(t, e, s) {
       const mean = (t + e + s) / 3;
       const variance = ((t - mean)**2 + (e - mean)**2 + (s - mean)**2) / 3;
@@ -66,6 +81,18 @@
       if (total >= 250 && t >= 70 && e >= 70 && s >= 70) return 'S';
       if (total >= 200) return 'A';
       return 'B';
+    }
+
+    function formatTime(sec) {
+      if (!sec && sec !== 0) return '-';
+      const m = Math.floor(sec / 60);
+      const s = sec % 60;
+      return `${m}분 ${String(s).padStart(2, '0')}초`;
+    }
+
+    function escapeHTML(str) {
+      if (!str) return '';
+      return str.replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
     }
 
     db.ref('students').on('value', (snapshot) => {
@@ -85,6 +112,7 @@
       });
 
       list.sort((a, b) => (b.finalScore - a.finalScore) || (b.ethics - a.ethics));
+      currentList = list;
 
       const n = list.length || 1;
       document.getElementById('count-stat').innerText = `${list.length}명 접속 / ${completedCount}명 완료`;
@@ -96,20 +124,47 @@
       tbody.innerHTML = list.map((st, idx) => `
         <tr>
           <td><strong>${idx + 1}위</strong></td>
-          <td>${st.studentId} ${st.name}</td>
-          <td>${st.completed ? '✅ 연말평가 완료' : `⏳ ${st.currentSeason || '봄'} 진행중`}</td>
+          <td><strong>${escapeHTML(st.studentId)}</strong></td>
+          <td>${st.completed ? '✅ 완료' : `⏳ ${escapeHTML(st.currentSeason || '봄')}`}</td>
+          <td>${formatTime(st.elapsedSec)}</td>
           <td>${st.trust}</td>
           <td>${st.ethics}</td>
           <td>${st.stability}</td>
           <td>+${st.totalBonus}</td>
           <td><strong>${st.finalScore}점</strong></td>
           <td>${st.grade !== '-' ? `<span class="badge ${st.grade}">${st.grade}등급</span>` : '-'}</td>
+          <td class="reflection-cell">${st.reflection ? escapeHTML(st.reflection) : '<span style="color:#b2bec3;">(작성 대기중)</span>'}</td>
         </tr>
       `).join('');
     });
 
+    function downloadCSV() {
+      if (!currentList.length) return alert('저장할 학생 데이터가 없습니다.');
+      const headers = ['순위', '학번', '완료여부', '소요시간(초)', '신뢰도', '윤리지수', '안정도', '보너스', '최종총점', '등급', '윤리적성찰답변'];
+      const rows = currentList.map((st, idx) => [
+        idx + 1,
+        `"${st.studentId}"`,
+        st.completed ? '완료' : '진행중',
+        st.elapsedSec || 0,
+        st.trust,
+        st.ethics,
+        st.stability,
+        st.totalBonus,
+        st.finalScore,
+        st.grade,
+        `"${(st.reflection || '').replace(/"/g, '""').replace(/\n/g, ' ')}"`
+      ]);
+      const csvContent = '\uFEFF' + [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `청소년복지론_시뮬레이션결과_${new Date().toISOString().slice(0,10)}.csv`;
+      a.click();
+    }
+
     function resetData() {
-      if (confirm('모든 학생의 진행 기록을 삭제하시겠습니까? (새 분반 수업 전 초기화)')) {
+      if (confirm('모든 학생의 진행 기록과 성찰 답변을 삭제하시겠습니까? (새 분반 수업 전 초기화)')) {
         db.ref('students').remove();
       }
     }
