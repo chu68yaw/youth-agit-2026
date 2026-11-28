@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <title>청소년 아지트 운영 시뮬레이션 - 교수자 모니터링</title>
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
+  <script src="firebase-config.js"></script>
+  <style>
+    body { font-family: 'Pretendard', sans-serif; background: #f4f6f9; margin: 0; padding: 20px; }
+    .header { display: flex; justify-content: space-between; align-items: center; background: #2c3e50; color: white; padding: 15px 25px; border-radius: 10px; }
+    .summary-cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 15px; margin: 20px 0; }
+    .card { background: white; padding: 15px; border-radius: 10px; box-shadow: 0 2px 5px rgba(0,0,0,0.05); text-align: center; }
+    .card h3 { margin: 0; font-size: 14px; color: #7f8c8d; }
+    .card p { margin: 10px 0 0; font-size: 24px; font-weight: bold; color: #2c3e50; }
+    table { width: 100%; border-collapse: collapse; background: white; border-radius: 10px; overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,0.05); }
+    th, td { padding: 12px 15px; text-align: center; border-bottom: 1px solid #ecf0f1; }
+    th { background: #34495e; color: white; font-weight: 600; }
+    tr:nth-child(even) { background: #f9fbfd; }
+    .badge { padding: 4px 8px; border-radius: 4px; font-size: 12px; font-weight: bold; color: white; }
+    .S { background: #27ae60; } .A { background: #2980b9; } .B { background: #f39c12; } .C { background: #c0392b; }
+    .btn-reset { background: #e74c3c; color: white; border: none; padding: 8px 15px; border-radius: 6px; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <h2>📊 《우리 동네 청소년 아지트》 실시간 수업 모니터링 (정원 38명)</h2>
+    <button class="btn-reset" onclick="resetData()">전체 데이터 초기화</button>
+  </div>
+
+  <div class="summary-cards">
+    <div class="card"><h3>접속 / 완료 인원</h3><p id="count-stat">0 / 0명</p></div>
+    <div class="card"><h3>평균 청소년 신뢰도</h3><p id="avg-trust">0점</p></div>
+    <div class="card"><h3>평균 윤리·전문성</h3><p id="avg-ethics">0점</p></div>
+    <div class="card"><h3>평균 운영 안정도</h3><p id="avg-stability">0점</p></div>
+  </div>
+
+  <table>
+    <thead>
+      <tr>
+        <th>순위</th>
+        <th>학번 / 이름</th>
+        <th>진행 상태</th>
+        <th>신뢰도</th>
+        <th>윤리지수</th>
+        <th>안정도</th>
+        <th>관찰·균형 보너스</th>
+        <th>최종 총점</th>
+        <th>등급</th>
+      </tr>
+    </thead>
+    <tbody id="ranking-body"></tbody>
+  </table>
+
+  <script>
+    function calcBalanceBonus(t, e, s) {
+      const mean = (t + e + s) / 3;
+      const variance = ((t - mean)**2 + (e - mean)**2 + (s - mean)**2) / 3;
+      const sd = Math.sqrt(variance);
+      return Math.max(0, Number((5.0 - sd * 0.2).toFixed(2)));
+    }
+
+    function getGrade(total, t, e, s, completed) {
+      if (!completed) return '-';
+      if (t < 30 || e < 30 || s < 30 || total < 150) return 'C';
+      if (total >= 250 && t >= 70 && e >= 70 && s >= 70) return 'S';
+      if (total >= 200) return 'A';
+      return 'B';
+    }
+
+    db.ref('students').on('value', (snapshot) => {
+      const data = snapshot.val() || {};
+      const list = Object.values(data);
+
+      let completedCount = 0;
+      let sumT = 0, sumE = 0, sumS = 0;
+
+      list.forEach(st => {
+        if (st.completed) completedCount++;
+        sumT += st.trust; sumE += st.ethics; sumS += st.stability;
+        const balBonus = calcBalanceBonus(st.trust, st.ethics, st.stability);
+        st.totalBonus = Number(((st.obsBonus || 0) + balBonus).toFixed(2));
+        st.finalScore = Number((st.trust + st.ethics + st.stability + st.totalBonus).toFixed(2));
+        st.grade = getGrade(st.finalScore, st.trust, st.ethics, st.stability, st.completed);
+      });
+
+      list.sort((a, b) => (b.finalScore - a.finalScore) || (b.ethics - a.ethics));
+
+      const n = list.length || 1;
+      document.getElementById('count-stat').innerText = `${list.length}명 접속 / ${completedCount}명 완료`;
+      document.getElementById('avg-trust').innerText = list.length ? `${(sumT / n).toFixed(1)}점` : '0점';
+      document.getElementById('avg-ethics').innerText = list.length ? `${(sumE / n).toFixed(1)}점` : '0점';
+      document.getElementById('avg-stability').innerText = list.length ? `${(sumS / n).toFixed(1)}점` : '0점';
+
+      const tbody = document.getElementById('ranking-body');
+      tbody.innerHTML = list.map((st, idx) => `
+        <tr>
+          <td><strong>${idx + 1}위</strong></td>
+          <td>${st.studentId} ${st.name}</td>
+          <td>${st.completed ? '✅ 연말평가 완료' : `⏳ ${st.currentSeason || '봄'} 진행중`}</td>
+          <td>${st.trust}</td>
+          <td>${st.ethics}</td>
+          <td>${st.stability}</td>
+          <td>+${st.totalBonus}</td>
+          <td><strong>${st.finalScore}점</strong></td>
+          <td>${st.grade !== '-' ? `<span class="badge ${st.grade}">${st.grade}등급</span>` : '-'}</td>
+        </tr>
+      `).join('');
+    });
+
+    function resetData() {
+      if (confirm('모든 학생의 진행 기록을 삭제하시겠습니까? (새 분반 수업 전 초기화)')) {
+        db.ref('students').remove();
+      }
+    }
+  </script>
+</body>
+</html>
