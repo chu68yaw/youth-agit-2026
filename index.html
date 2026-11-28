@@ -2,43 +2,63 @@
 <html lang="ko">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <title>우리 동네 청소년 아지트: 365일의 선택</title>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
   <script src="firebase-config.js"></script>
   <style>
-    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
-    body { margin: 0; background: #1e272e; font-family: 'Pretendard', -apple-system, sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; overflow: hidden; color: #2d3436; }
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+    html, body { margin: 0; padding: 0; width: 100%; height: 100dvh; background: #1e272e; font-family: 'Pretendard', -apple-system, sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; overflow: hidden; color: #2d3436; touch-action: none; }
     
+    /* 로그인 모달 */
     #login-screen { position: fixed; inset: 0; background: rgba(30, 39, 46, 0.95); display: flex; align-items: center; justify-content: center; z-index: 100; padding: 20px; }
     .login-box { background: white; padding: 30px; border-radius: 16px; width: 100%; max-width: 380px; text-align: center; box-shadow: 0 10px 25px rgba(0,0,0,0.3); }
     .login-box h1 { font-size: 20px; margin-bottom: 8px; color: #2c3e50; }
     .login-box p { font-size: 13px; color: #7f8c8d; margin-bottom: 20px; }
-    .login-box input { width: 100%; padding: 12px; margin-bottom: 12px; border: 1px solid #dfe6e9; border-radius: 8px; font-size: 15px; }
+    .login-box input { width: 100%; padding: 12px; margin-bottom: 12px; border: 1px solid #dfe6e9; border-radius: 8px; font-size: 15px; user-select: text; -webkit-user-select: text; }
     .btn-primary { width: 100%; padding: 13px; background: #27ae60; color: white; border: none; border-radius: 8px; font-size: 16px; font-weight: bold; cursor: pointer; }
 
-    #hud { width: 100%; max-width: 800px; background: #2c3e50; color: white; padding: 8px 12px; display: flex; justify-content: space-between; align-items: center; font-size: 13px; }
+    /* 상단 HUD */
+    #hud { width: 100%; max-width: 800px; background: #2c3e50; color: white; padding: 10px 12px; display: flex; justify-content: space-between; align-items: center; font-size: 13px; z-index: 10; }
     .season-badge { background: #e67e22; padding: 4px 10px; border-radius: 12px; font-weight: bold; }
     .stats-group { display: flex; gap: 10px; font-weight: 600; }
 
-    #game-wrapper { position: relative; width: 100%; max-width: 800px; flex: 1; display: flex; align-items: center; justify-content: center; background: #000; }
-    canvas { width: 100%; height: 100%; max-height: 550px; object-fit: contain; background: #88d498; }
+    /* 게임 캔버스 래퍼 */
+    #game-wrapper { position: relative; width: 100%; max-width: 800px; flex: 1; display: flex; align-items: flex-start; justify-content: center; background: #1e272e; overflow: hidden; }
+    canvas { width: 100%; height: auto; max-height: 62dvh; object-fit: contain; background: #88d498; }
 
-    #mobile-controls { position: absolute; bottom: 15px; left: 15px; right: 15px; display: flex; justify-content: space-between; align-items: flex-end; pointer-events: none; }
-    .dpad { display: grid; grid-template-columns: repeat(3, 46px); grid-template-rows: repeat(3, 46px); gap: 4px; pointer-events: auto; }
-    .dpad button { background: rgba(255,255,255,0.45); border: 2px solid rgba(255,255,255,0.8); border-radius: 10px; font-size: 18px; font-weight: bold; color: #2c3e50; }
-    .action-btn { width: 72px; height: 72px; border-radius: 50%; background: rgba(231, 76, 60, 0.85); border: 3px solid white; color: white; font-weight: bold; font-size: 15px; pointer-events: auto; box-shadow: 0 4px 10px rgba(0,0,0,0.3); }
+    /* 모바일 터치 컨트롤러 (위로 상향 조정) */
+    #mobile-controls { 
+      position: fixed; 
+      bottom: calc(65px + env(safe-area-inset-bottom)); 
+      left: 0; 
+      right: 0; 
+      max-width: 800px;
+      margin: 0 auto;
+      padding: 0 22px;
+      display: flex; 
+      justify-content: space-between; 
+      align-items: center; 
+      pointer-events: none; 
+      z-index: 20;
+    }
+    .dpad { display: grid; grid-template-columns: repeat(3, 50px); grid-template-rows: repeat(3, 50px); gap: 5px; pointer-events: auto; }
+    .dpad button { background: rgba(255,255,255,0.75); border: 2px solid #2c3e50; border-radius: 12px; font-size: 20px; font-weight: bold; color: #2c3e50; box-shadow: 0 3px 6px rgba(0,0,0,0.25); cursor: pointer; }
+    .dpad button:active { background: #f1c40f; transform: scale(0.95); }
+    .action-btn { width: 78px; height: 78px; border-radius: 50%; background: rgba(231, 76, 60, 0.92); border: 3px solid white; color: white; font-weight: bold; font-size: 15px; pointer-events: auto; box-shadow: 0 4px 12px rgba(0,0,0,0.35); cursor: pointer; }
+    .action-btn:active { background: #c0392b; transform: scale(0.95); }
 
-    #modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.65); display: none; align-items: center; justify-content: center; z-index: 50; padding: 15px; }
-    .modal-card { background: #fffdf9; border: 3px solid #8d6e63; border-radius: 14px; width: 100%; max-width: 520px; max-height: 85vh; overflow-y: auto; padding: 20px; box-shadow: 0 10px 30px rgba(0,0,0,0.4); }
+    /* 대화 및 이벤트 모달 */
+    #modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.7); display: none; align-items: center; justify-content: center; z-index: 50; padding: 15px; touch-action: auto; }
+    .modal-card { background: #fffdf9; border: 3px solid #8d6e63; border-radius: 14px; width: 100%; max-width: 520px; max-height: 82dvh; overflow-y: auto; padding: 20px; box-shadow: 0 10px 30px rgba(0,0,0,0.4); -webkit-overflow-scrolling: touch; }
     .modal-title { font-size: 17px; font-weight: bold; color: #5d4037; border-bottom: 2px solid #efebe9; padding-bottom: 8px; margin-bottom: 12px; }
     .modal-body { font-size: 14px; line-height: 1.6; color: #3e2723; margin-bottom: 16px; }
-    .choice-btn { display: block; width: 100%; text-align: left; padding: 12px; margin-bottom: 8px; background: #f5f5f5; border: 1px solid #d7ccc8; border-radius: 8px; font-size: 13.5px; cursor: pointer; line-height: 1.4; }
-    .choice-btn:hover { background: #ffe0b2; }
+    .choice-btn { display: block; width: 100%; text-align: left; padding: 12px; margin-bottom: 8px; background: #f5f5f5; border: 1px solid #d7ccc8; border-radius: 8px; font-size: 13.5px; cursor: pointer; line-height: 1.4; color: #2d3436; }
+    .choice-btn:hover, .choice-btn:active { background: #ffe0b2; }
     .choice-btn:disabled { opacity: 0.45; cursor: not-allowed; background: #eeeeee; }
     .q-block { margin-bottom: 15px; background: #f9f6f0; padding: 10px; border-radius: 8px; }
-    .q-block label { display: block; margin: 6px 0; font-size: 13px; cursor: pointer; }
+    .q-block label { display: block; margin: 8px 0; font-size: 13.5px; cursor: pointer; }
   </style>
 </head>
 <body>
@@ -64,14 +84,15 @@
 
   <div id="game-wrapper">
     <canvas id="gameCanvas" width="800" height="550"></canvas>
-    <div id="mobile-controls">
-      <div class="dpad">
-        <div></div><button ontouchstart="setDir(0,-1)" ontouchend="setDir(0,0)" onmousedown="setDir(0,-1)" onmouseup="setDir(0,0)">▲</button><div></div>
-        <button ontouchstart="setDir(-1,0)" ontouchend="setDir(0,0)" onmousedown="setDir(-1,0)" onmouseup="setDir(0,0)">◀</button><div></div><button ontouchstart="setDir(1,0)" ontouchend="setDir(0,0)" onmousedown="setDir(1,0)" onmouseup="setDir(0,0)">▶</button>
-        <div></div><button ontouchstart="setDir(0,1)" ontouchend="setDir(0,0)" onmousedown="setDir(0,1)" onmouseup="setDir(0,0)">▼</button><div></div>
-      </div>
-      <button class="action-btn" onclick="interact()">대화/확인</button>
+  </div>
+
+  <div id="mobile-controls">
+    <div class="dpad">
+      <div></div><button id="btn-up">▲</button><div></div>
+      <button id="btn-left">◀</button><div></div><button id="btn-right">▶</button>
+      <div></div><button id="btn-down">▼</button><div></div>
     </div>
+    <button class="action-btn" id="btn-action">대화/확인</button>
   </div>
 
   <div id="modal-overlay">
@@ -104,13 +125,14 @@
 
     fetch('scenario.json')
       .then(res => res.json())
-      .then(data => { scenarioData = data; });
+      .then(data => { scenarioData = data; })
+      .catch(err => console.error('시나리오 로드 오류:', err));
 
     function startGame() {
       const sid = document.getElementById('input-id').value.trim();
       const sname = document.getElementById('input-name').value.trim();
       if (!sid || !sname) return alert('학번과 이름을 모두 입력해 주세요.');
-      if (!scenarioData) return alert('시나리오 데이터를 불러오는 중입니다. 잠시 후 다시 눌러주세요.');
+      if (!scenarioData) return alert('시나리오 데이터를 불러오는 중입니다. 1초 후 다시 눌러주세요.');
 
       state.studentId = sid;
       state.name = sname;
@@ -151,6 +173,7 @@
     }
 
     function syncFirebase() {
+      if (typeof db === 'undefined') return;
       const sName = scenarioData.seasons[state.seasonIdx]?.name || '종료';
       db.ref('students/' + studentKey).set({
         studentId: state.studentId,
@@ -165,6 +188,7 @@
       });
     }
 
+    // 키보드 조작
     window.addEventListener('keydown', e => {
       if (document.getElementById('modal-overlay').style.display === 'flex') return;
       if (e.key === 'ArrowUp' || e.key === 'w') player.dy = -1;
@@ -177,13 +201,34 @@
       if (['ArrowUp','w','ArrowDown','s'].includes(e.key)) player.dy = 0;
       if (['ArrowLeft','a','ArrowRight','d'].includes(e.key)) player.dx = 0;
     });
-    function setDir(dx, dy) { player.dx = dx; player.dy = dy; }
+
+    // 모바일/마우스 통합 터치 바인딩 (오류 방지)
+    function bindDirButton(id, dx, dy) {
+      const btn = document.getElementById(id);
+      const start = (e) => { e.preventDefault(); player.dx = dx; player.dy = dy; };
+      const stop = (e) => { e.preventDefault(); player.dx = 0; player.dy = 0; };
+      btn.addEventListener('touchstart', start, { passive: false });
+      btn.addEventListener('touchend', stop, { passive: false });
+      btn.addEventListener('touchcancel', stop, { passive: false });
+      btn.addEventListener('mousedown', start);
+      btn.addEventListener('mouseup', stop);
+      btn.addEventListener('mouseleave', stop);
+    }
+    bindDirButton('btn-up', 0, -1);
+    bindDirButton('btn-down', 0, 1);
+    bindDirButton('btn-left', -1, 0);
+    bindDirButton('btn-right', 1, 0);
+
+    const actionBtn = document.getElementById('btn-action');
+    actionBtn.addEventListener('touchstart', (e) => { e.preventDefault(); interact(); }, { passive: false });
+    actionBtn.addEventListener('click', (e) => { e.preventDefault(); interact(); });
 
     function interact() {
       if (document.getElementById('modal-overlay').style.display === 'flex') return;
-      const target = interactables.find(obj => Math.hypot(player.x - obj.x, player.y - obj.y) < 55);
+      const target = interactables.find(obj => Math.hypot(player.x - obj.x, player.y - obj.y) < 60);
       if (!target) return;
 
+      player.dx = 0; player.dy = 0;
       const s = scenarioData.seasons[state.seasonIdx];
 
       if (target.type === 'clue') {
@@ -229,11 +274,11 @@
       const bodyHtml = `
         <div class="q-block">
           <b>${prop.q1.question}</b>
-          ${prop.q1.options.map((o, i) => `<label><input type="radio" name="q1" value="${o.correct}"> ${o.text}</label>`).join('')}
+          ${prop.q1.options.map((o) => `<label><input type="radio" name="q1" value="${o.correct}"> ${o.text}</label>`).join('')}
         </div>
         <div class="q-block">
           <b>${prop.q2.question}</b>
-          ${prop.q2.options.map((o, i) => `<label><input type="radio" name="q2" value="${o.correct}"> ${o.text}</label>`).join('')}
+          ${prop.q2.options.map((o) => `<label><input type="radio" name="q2" value="${o.correct}"> ${o.text}</label>`).join('')}
         </div>
       `;
       showModal(`💻 ${prop.title}`, bodyHtml, [
